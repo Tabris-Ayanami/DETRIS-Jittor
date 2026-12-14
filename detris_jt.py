@@ -1,4 +1,4 @@
-"""DETRIS-B in Jittor, single-image FP32 path with fixed BatchNorm statistics.
+"""DETRIS-B in Jittor, batched FP32 path with fixed BatchNorm statistics.
 
 The checkpoint namespace matches the original PyTorch implementation. The forward
 pass, loss, gradients and weight updates run without PyTorch. Three fixed position
@@ -65,18 +65,30 @@ class DETRIS(jt.Module):
 
     @staticmethod
     def attention(q, k, v, heads, mask=None):
-        # B=1. Keep the head axis separate from the token axis in both products.
+        # Fold B and heads into the bmm batch. Never mix tokens between examples.
+        batch = q.shape[0]
         d = q.shape[-1] // heads
 
         def split(t):
-            return t.reshape(-1, heads, d).permute(1, 0, 2)
+            if batch == 1:
+                return t.reshape(-1, heads, d).permute(1, 0, 2)
+            return (
+                t.reshape(batch, -1, heads, d).permute(0, 2, 1, 3).reshape(batch * heads, -1, d)
+            )
 
         q, k, v = split(q), split(k), split(v)
         scores = nn.bmm(q * (d**-0.5), k.permute(0, 2, 1))
         if mask is not None:
-            scores = scores + mask
+            if batch > 1 and mask.ndim == 4:
+                scores = (scores.reshape(batch, heads, q.shape[1], k.shape[1]) + mask).reshape(
+                    batch * heads, q.shape[1], k.shape[1]
+                )
+            else:
+                scores = scores + mask
         out = nn.bmm(nn.softmax(scores, dim=-1), v)
-        return out.permute(1, 0, 2).reshape(1, -1, heads * d)
+        if batch == 1:
+            return out.permute(1, 0, 2).reshape(1, -1, heads * d)
+        return out.reshape(batch, heads, -1, d).permute(0, 2, 1, 3).reshape(batch, -1, heads * d)
 
     def mha(self, q, k, v, p, mask=None):
         w, b = self.w[p + ".in_proj_weight"], self.w[p + ".in_proj_bias"]
@@ -111,8 +123,8 @@ class DETRIS(jt.Module):
         else:
             # DINOv2 has one CLS token and four registers ahead of the patch grid.
             prefix = reduced[:, :5]
-            xs = reduced[:, 5:].permute(0, 2, 1).reshape(1, 128, self.side, self.side)
-            dense = (xs + self.dense(xs, p)).reshape(1, 128, -1).permute(0, 2, 1)
+            xs = reduced[:, 5:].permute(0, 2, 1).reshape(x.shape[0], 128, self.side, self.side)
+            dense = (xs + self.dense(xs, p)).reshape(x.shape[0], 128, -1).permute(0, 2, 1)
             cross = p + ".cross."
             q = self.linear(dense, cross + "image_proj")
             kv = self.linear(words, cross + "text_proj")
@@ -141,10 +153,15 @@ class DETRIS(jt.Module):
         return words, sentence
 
     def image(self, img, words):
+        batch = img.shape[0]
         x = self.conv(img, "dinov2.patch_embed.proj", stride=14)
-        x = x.reshape(1, 768, -1).permute(0, 2, 1)
-        x = jt.concat([self.w["dinov2.cls_token"], x], 1) + self.pos["dino"]
-        x = jt.concat([x[:, :1], self.w["dinov2.register_tokens"], x[:, 1:]], 1)
+        x = x.reshape(batch, 768, -1).permute(0, 2, 1)
+        cls, regs = self.w["dinov2.cls_token"], self.w["dinov2.register_tokens"]
+        if batch > 1:
+            cls = cls.broadcast((batch, 1, 768))
+            regs = regs.broadcast((batch, 4, 768))
+        x = jt.concat([cls, x], 1) + self.pos["dino"]
+        x = jt.concat([x[:, :1], regs, x[:, 1:]], 1)
         features = []
         for i in range(12):
             p = f"dinov2.blocks.{i}."
@@ -164,25 +181,32 @@ class DETRIS(jt.Module):
             if i in (4, 8, 11):
                 z = self.norm(x, "dinov2.norm", 1e-6) if i == 11 else x
                 self.record("final" if i == 11 else f"block{i}", z)
-                features.append(z[:, 5:].permute(0, 2, 1).reshape(1, 768, self.side, self.side))
+                features.append(
+                    z[:, 5:].permute(0, 2, 1).reshape(batch, 768, self.side, self.side)
+                )
         return features
 
     def neck(self, feats, sentence):
+        x_batch = sentence.shape[0]
         kv = self.linear(sentence.unsqueeze(1), "neck.txt_proj")
         levels = []
         for i, v in enumerate(feats, 3):
             y = self.cbr(v, f"neck.f{i}_proj", transposed=(i == 5))
-            q = y.reshape(1, 512, -1).permute(0, 2, 1)
+            q = y.reshape(x_batch, 512, -1).permute(0, 2, 1)
             fused = q * self.mha(q, kv, kv, f"neck.fusion{i}.multihead_attn")
             levels.append(fused.permute(0, 2, 1).reshape(y.shape))
         y = self.cbr(jt.concat(levels, dim=1), "neck.aggr")
-        z = self.cbr(jt.concat([y, self.xy], dim=1), "neck.coordconv.0.conv1")
+        xy = self.xy if x_batch == 1 else self.xy.broadcast((x_batch, 2, self.side, self.side))
+        z = self.cbr(jt.concat([y, xy], dim=1), "neck.coordconv.0.conv1")
         return y + self.cbr(z, "neck.coordconv.1")
 
     def decoder(self, x, words, pad):
         pos = self.pos["image"]
         keys = words + self.pos["text"]
-        x = x.reshape(1, 512, -1).permute(0, 2, 1)
+        batch = x.shape[0]
+        x = x.reshape(batch, 512, -1).permute(0, 2, 1)
+        if batch > 1:
+            pad = pad.reshape(batch, 1, 1, -1)
         for i in range(3):
             p = f"decoder.layers.{i}."
             value = self.norm(x, p + "norm1")
@@ -196,18 +220,24 @@ class DETRIS(jt.Module):
         return self.norm(x, "decoder.norm").permute(0, 2, 1)
 
     def projector(self, x, sentence):
-        y = x.reshape(1, 512, self.side, self.side)
+        batch = x.shape[0]
+        y = x.reshape(batch, 512, self.side, self.side)
         for block in ("1", "3"):
             y = nn.interpolate(y, scale_factor=2, mode="bilinear", align_corners=False)
             y = self.cbr(y, "proj.vis." + block)
         y = self.conv(y, "proj.vis.4")
         params = self.linear(sentence, "proj.txt")
-        kernel = params[:, :-1].reshape(1, 256, 3, 3)
-        return nn.conv2d(y, kernel, padding=1) + params[:, -1:].reshape(1, 1, 1, 1)
+        kernel = params[:, :-1].reshape(batch, 256, 3, 3)
+        if batch > 1:
+            y = y.reshape(1, batch * 256, y.shape[2], y.shape[3])
+        result = nn.conv2d(y, kernel, padding=1, groups=batch)
+        if batch > 1:
+            result = result.transpose(0, 1)
+        return result + params[:, -1:].reshape(batch, 1, 1, 1)
 
     def execute(self, img, ids):
-        assert tuple(img.shape) == (1, 3, self.side * 14, self.side * 14)
-        assert tuple(ids.shape) == (1, 17)
+        assert tuple(img.shape) == (img.shape[0], 3, self.side * 14, self.side * 14)
+        assert tuple(ids.shape) == (img.shape[0], 17)
         words, sentence = self.text(ids)
         x = self.neck(self.image(img, words), sentence)
         self.record("neck", x)

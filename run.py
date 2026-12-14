@@ -36,6 +36,11 @@ class Reference:
         torch.set_num_threads(args.threads)
         torch.manual_seed(args.seed)
         self.net = reference.load(mode)
+        self.device = "cuda" if getattr(args, "cuda", False) else "cpu"
+        if self.device == "cuda":
+            torch.backends.cuda.matmul.allow_tf32 = False
+            torch.backends.cudnn.allow_tf32 = False
+            self.net.cuda()
         self.trainable = {k: v for k, v in self.net.named_parameters() if v.requires_grad}
         if mode != "none":
             # Select the author's training loss without enabling dropout or batch statistics.
@@ -47,10 +52,14 @@ class Reference:
     def step(self, x, ids, mask, index):
         t = self.t
         self.optim.zero_grad(set_to_none=True)
-        _, _, loss = self.net(t.from_numpy(x), t.from_numpy(ids).long(), t.from_numpy(mask))
+        _, _, loss = self.net(
+            t.from_numpy(x).to(self.device),
+            t.from_numpy(ids).long().to(self.device),
+            t.from_numpy(mask).to(self.device),
+        )
         loss.backward()
         grads = {
-            k: v.grad.detach().numpy().copy()
+            k: v.grad.detach().cpu().numpy().copy()
             for k, v in self.trainable.items()
             if index == 1 and k in PROBES
         }
@@ -59,7 +68,14 @@ class Reference:
 
     def predict(self, x, ids):
         with self.t.no_grad():
-            return self.net(self.t.from_numpy(x), self.t.from_numpy(ids).long()).numpy()
+            return (
+                self.net(
+                    self.t.from_numpy(x).to(self.device),
+                    self.t.from_numpy(ids).long().to(self.device),
+                )
+                .cpu()
+                .numpy()
+            )
 
     def load(self, arrays):
         state = self.net.state_dict()
@@ -67,7 +83,7 @@ class Reference:
             state[k].copy_(self.t.from_numpy(arrays[k]))
 
     def weights(self):
-        return {k: v.detach().numpy() for k, v in self.trainable.items()}
+        return {k: v.detach().cpu().numpy() for k, v in self.trainable.items()}
 
 
 class Port:
@@ -76,7 +92,7 @@ class Port:
 
         from detris_jt import DETRIS
 
-        jt.flags.use_cuda = 0
+        jt.flags.use_cuda = int(getattr(args, "cuda", False))
         jt.set_global_seed(args.seed)
         self.jt = jt
         self.version = jt.__version__
