@@ -97,7 +97,7 @@ def download(item):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--train", type=int, default=4096)
+    p.add_argument("--train", type=int, default=16994)
     p.add_argument("--val", type=int, default=1500)
     p.add_argument("--workers", type=int, default=10)
     p.add_argument("--index-only", action="store_true")
@@ -133,7 +133,9 @@ def main():
     start = time.monotonic()
     with (
         concurrent.futures.ThreadPoolExecutor(args.workers) as pool,
-        (SCALE / f"images-{args.train}-{args.val}.sha256").open("w") as f,
+        (SCALE / f"images-{args.train}-{args.val}.sha256").open(
+            "w", encoding="ascii", newline="\n"
+        ) as f,
     ):
         for i, (item, h) in enumerate(zip(items, pool.map(download, items), strict=True), 1):
             if h:
