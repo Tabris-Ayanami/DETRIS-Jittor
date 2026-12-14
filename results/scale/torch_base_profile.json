@@ -1,0 +1,41 @@
+{
+  "args": {
+    "framework": "torch",
+    "stage": "base",
+    "size": 448,
+    "train": 16994,
+    "val": 1500,
+    "batch": 12,
+    "seed": 2026,
+    "lr": 1e-06,
+    "threads": 4,
+    "cuda": true,
+    "run": "full",
+    "limit": null,
+    "snapshot": 500
+  },
+  "version": "2.14.1+cu130",
+  "python": "3.13.18",
+  "numpy": "2.4.6",
+  "data": {
+    "which": "val",
+    "size": 448,
+    "images": 1500,
+    "references": 3811,
+    "examples": 10834,
+    "sha256": {
+      "data.npz": "5aff6399cb34bbddce7c1590f0b7e799964249484f73f90cde1d277ab095838e",
+      "images.npy": "3abc1a1c17a4618591a3567220bdd14ec98945e689e20e674f2942b3159a6fcc"
+    }
+  },
+  "trainable": 0,
+  "steps": 903,
+  "examples": 10834,
+  "images": 1500,
+  "objects": 3811,
+  "seconds": 1104.71372386,
+  "median_s": 1.4575064719999773,
+  "steps_sha256": "21c48dec5802c636d9bc2531b2be6b8a03888f02c9fde7652c263a0d9913543c",
+  "file_sha256": "c3fac2a3558760eaf309a7f6aa9d79f0c4b99f1462f10889213e1821101d6e79",
+  "trained_sha256": null
+}

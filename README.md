@@ -2,15 +2,33 @@
 
 一张图里有两只猫。把描述从 “cat on top” 换成 “black cat under sink”，模型能跟着换目标吗？
 
-这里用 [Jittor](https://github.com/Jittor/jittor) 实现了 [DETRIS（AAAI 2025）](https://ojs.aaai.org/index.php/AAAI/article/download/32380/34535) 的 B 版，并在相同输入、权重和样本顺序下与[作者的 PyTorch 实现](https://github.com/jiaqihuang01/DETRIS)逐步比较。**实验采用作者在 RefCOCO 上训练好的权重，在小样本上继续微调并核验移植结果。** 两个编码器、适配器、解码器和分割头均在 Jittor 内运行。
+这里用 [Jittor](https://github.com/Jittor/jittor) 实现了 [DETRIS（AAAI 2025）](https://ojs.aaai.org/index.php/AAAI/article/download/32380/34535) 的 B 版，并与[作者的 PyTorch 实现](https://github.com/jiaqihuang01/DETRIS)比较。两个编码器、适配器、解码器和分割头均在 Jittor 内运行。**使用作者发布的 RefCOCO 权重，完整验证集上两个框架都得到 76.04% mIoU。** 论文表 1 报告 76.0%。
 
-[实验记录与性能日志](results/REPORT.md) · [环境配置](docs/environment.md) · [论文公式与代码对应](docs/method.md) · [样本清单](results/manifest.json) · [完整指标](results/summary.json)
+[完整验证与性能日志](results/scale/REPORT.md) · [Colab 复跑](https://colab.research.google.com/github/Tabris-Ayanami/DETRIS-Jittor/blob/main/colab_refcoco.ipynb) · [GPU 环境和命令](docs/scale.md) · [论文与代码对应](docs/method.md) · [CPU 逐步对齐](results/REPORT.md)
+
+## RefCOCO 完整验证集
+
+用 448×448 输入覆盖官方验证划分的 **1,500 张图片、3,811 个目标和 10,834 条描述**。两个框架对同一张图和同一句话分别预测目标轮廓，再映射回原图打分。
+
+| 条件 | PyTorch mIoU | Jittor mIoU | Jittor oIoU | 两边完全相同的轮廓 |
+| --- | ---: | ---: | ---: | ---: |
+| 作者发布的权重 | 76.036267% | 76.036267% | 74.269801% | 10,672 / 10,834 |
+
+逐句平均的 mIoU 衡量模型涂出的区域与人工标注的重叠程度。两框架在累计 31.16 亿个像素位置上只差 180 个。用 NumPy 运行 `python verify_scale.py` 可从[逐句计数](results/scale/val.csv)核对[汇总及置信区间](results/scale/scores.json)。
+
+**同图换描述的检验**　1,405 张图包含一对不同的同类目标。给每个目标各选一句描述，1,128 张图两句都找对了，另有 237 张只找到一个，40 张两个都没找到。把两句对应的人工标注互换，mIoU 从 76.51% 降到 3.50%。[查看取样规则和失败统计](results/scale/REPORT.md)。
+
+![完整验证结果与双目标测试](results/scale/validation.png)
+
+## CPU 小样本实验
+
+为了逐步核对梯度、参数更新与不同输入分辨率的影响，另保留最初的小规模实验。该实验和完整验证都从作者已在 RefCOCO 上训练过的模型开始。下图来自小实验。
 
 ![同图两句的分辨率实验。上排要求找上面的猫，下排要求找水槽下的黑猫。](results/resolution.png)
 
 以左列标注为准，224 输入时模型把两句话都指向了下方的猫。换成论文的 448 输入后，上方目标的 IoU 从 0 升到 0.806。这是跑完后按增幅选出的个例。其余图片可在[全部 16 组配对结果](results/pairs.png)中查看。
 
-## 实验结果
+### 小样本结果
 
 按原始 RefCOCO 划分，训练用 **8 张图、16 句**，验证用 **16 张图、32 句**。每图选同类别的两个实例，各取一句，按 ref_id 固定选择顺序。两个集合的图片互不重叠。所有行都用同一批验证样本。
 
@@ -48,6 +66,8 @@
 保留训练好的其余权重，推理时单独或同时关闭两类适配器。224 输入下，Jittor 的 mIoU 从 72.42% 降至[只关文字侧的 62.52%](results/224_no_ta.csv)、[只关视觉侧的 70.62%](results/224_no_da.csv)和[两侧都关的 58.25%](results/224_neither.csv)。双命中从 12/16 降到 6/16。该[对照实验](probe.py)测量现有权重对两条路径的依赖，没有重新训练消融模型。
 
 ## 如何复跑
+
+跑完整验证或整轮继续训练，请用 [GPU 复跑指南](docs/scale.md)中的下载、训练、测试与计分脚本。下文演示 CPU 小样本流程。
 
 ### 1. 先核对仓库里的结果
 

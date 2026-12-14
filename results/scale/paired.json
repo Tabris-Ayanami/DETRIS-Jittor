@@ -1,0 +1,22 @@
+{
+  "images": 1405,
+  "categories": 66,
+  "metrics": {
+    "torch_base": {
+      "correct_mIoU": 76.50703508824591,
+      "swapped_mIoU": 3.5003386451159337,
+      "both_hit": 1128,
+      "one_hit": 237,
+      "zero_hit": 40,
+      "both_prefer_own": 1232
+    },
+    "jittor_base": {
+      "correct_mIoU": 76.50703555560537,
+      "swapped_mIoU": 3.5003441372454915,
+      "both_hit": 1128,
+      "one_hit": 237,
+      "zero_hit": 40,
+      "both_prefer_own": 1232
+    }
+  }
+}

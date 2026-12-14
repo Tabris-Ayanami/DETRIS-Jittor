@@ -1,0 +1,41 @@
+{
+  "args": {
+    "framework": "jittor",
+    "stage": "base",
+    "size": 448,
+    "train": 16994,
+    "val": 1500,
+    "batch": 8,
+    "seed": 2026,
+    "lr": 1e-06,
+    "threads": 4,
+    "cuda": true,
+    "run": "full",
+    "limit": null,
+    "snapshot": 500
+  },
+  "version": "1.3.11.0",
+  "python": "3.11.18",
+  "numpy": "1.26.4",
+  "data": {
+    "which": "val",
+    "size": 448,
+    "images": 1500,
+    "references": 3811,
+    "examples": 10834,
+    "sha256": {
+      "data.npz": "5aff6399cb34bbddce7c1590f0b7e799964249484f73f90cde1d277ab095838e",
+      "images.npy": "3abc1a1c17a4618591a3567220bdd14ec98945e689e20e674f2942b3159a6fcc"
+    }
+  },
+  "trainable": 0,
+  "steps": 1355,
+  "examples": 10834,
+  "images": 1500,
+  "objects": 3811,
+  "seconds": 1306.036419329,
+  "median_s": 1.0141789820002032,
+  "steps_sha256": "c9a500a66e65c41f6c70b0cc28149da8ab4152fa987b86b1ba3dc8cab46c396d",
+  "file_sha256": "ca9d0d33209b1c8a81eb4f57a8beb6b56da564f730b423c61ebefde236ab0057",
+  "trained_sha256": null
+}
