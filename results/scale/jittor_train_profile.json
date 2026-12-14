@@ -1,0 +1,42 @@
+{
+  "args": {
+    "framework": "jittor",
+    "stage": "train",
+    "size": 448,
+    "train": 16994,
+    "val": 1500,
+    "batch": 4,
+    "seed": 2026,
+    "lr": 1e-06,
+    "threads": 4,
+    "cuda": true,
+    "run": "full",
+    "limit": null,
+    "snapshot": 500
+  },
+  "version": "1.3.11.0",
+  "python": "3.11.18",
+  "numpy": "1.26.4",
+  "data": {
+    "which": "train",
+    "size": 448,
+    "images": 16994,
+    "references": 42404,
+    "examples": 42404,
+    "sha256": {
+      "data.npz": "630b0e60e29709671e0df38c420bf1a95a2717372415f5b47104a2164b0183e8",
+      "images.npy": "3ce4264d4a1ad3f9447cc422c0e672579735165329dde1614e2ceefeea1cabbf",
+      "mask.npy": "f7d2fae3ce6c1f37752da5634652b5de2ec281107b2d1fb9be6a93bfdd4c9b5a"
+    }
+  },
+  "trainable": 25518129,
+  "steps": 10601,
+  "examples": 42404,
+  "images": 16994,
+  "objects": 42404,
+  "seconds": 6693.950106288999,
+  "median_s": 0.6005748329998823,
+  "steps_sha256": "50779a62710aeb8468bf0ae3179c7c3431eb0770e44760d8f2865054cf09668b",
+  "file_sha256": "47af6fdd92bbbaeabe8b6628647ca1af80de2182752f9224fcde5d64716fb249",
+  "trained_sha256": null
+}

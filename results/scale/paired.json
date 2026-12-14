@@ -17,6 +17,14 @@
       "one_hit": 237,
       "zero_hit": 40,
       "both_prefer_own": 1232
+    },
+    "jittor_tuned": {
+      "correct_mIoU": 76.55989288300822,
+      "swapped_mIoU": 3.611554678579973,
+      "both_hit": 1127,
+      "one_hit": 238,
+      "zero_hit": 40,
+      "both_prefer_own": 1229
     }
   }
 }

@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from paths import ROOT, digest, dump, read
+from scale_alignment import summarize
 from scale_pairs import analyze_pairs, counterfactual, pairs
 from scale_stats import analyze
 
@@ -41,6 +42,8 @@ def audit(folder):
             assert a == b
 
     same(actual, scores)
+    if (folder / "alignment.json").exists():
+        same(summarize(folder), read(folder / "alignment.json"))
     val = read_ids(folder / "val.csv")
     val_images = {x[0] for x in val}
     assert scores["images"] == len(val_images)

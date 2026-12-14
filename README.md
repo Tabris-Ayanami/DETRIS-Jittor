@@ -6,17 +6,22 @@
 
 [完整验证与性能日志](results/scale/REPORT.md) · [Colab 复跑](https://colab.research.google.com/github/Tabris-Ayanami/DETRIS-Jittor/blob/main/colab_refcoco.ipynb) · [GPU 环境和命令](docs/scale.md) · [论文与代码对应](docs/method.md) · [CPU 逐步对齐](results/REPORT.md)
 
-## RefCOCO 完整验证集
+## RefCOCO 整轮微调和完整验证
+
+在 Colab L4 上从作者发布的权重继续训练。**训练覆盖全部 16,994 张图和 42,404 个标注目标。** 沿用每轮每个目标选一句话的做法，按固定规则从 120,624 句描述中选 42,404 句。Jittor 实际更新 10,601 步。两侧适配器和分割头参与训练，共 25,518,129 个参数。保留了[全部训练样本编号](results/scale/jittor_train_ids.csv)、[逐步损失](results/scale/jittor_train_steps.csv)和[更新统计](results/scale/updates.json)。
 
 用 448×448 输入覆盖官方验证划分的 **1,500 张图片、3,811 个目标和 10,834 条描述**。两个框架对同一张图和同一句话分别预测目标轮廓，再映射回原图打分。
 
 | 条件 | PyTorch mIoU | Jittor mIoU | Jittor oIoU | 两边完全相同的轮廓 |
 | --- | ---: | ---: | ---: | ---: |
 | 作者发布的权重 | 76.036267% | 76.036267% | 74.269801% | 10,672 / 10,834 |
+| Jittor 继续训练一轮 | — | 76.043024% | 74.228726% | — |
 
-逐句平均的 mIoU 衡量模型涂出的区域与人工标注的重叠程度。两框架在累计 31.16 亿个像素位置上只差 180 个。用 NumPy 运行 `python verify_scale.py` 可从[逐句计数](results/scale/val.csv)核对[汇总及置信区间](results/scale/scores.json)。
+逐句平均的 mIoU 衡量模型涂出的区域与人工标注的重叠程度。原权重下两框架在累计 31.16 亿个像素位置上只差 180 个。用 NumPy 运行 `python verify_scale.py` 可从[逐句计数](results/scale/val.csv)核对[汇总及置信区间](results/scale/scores.json)。
 
-**同图换描述的检验**　1,405 张图包含一对不同的同类目标。给每个目标各选一句描述，1,128 张图两句都找对了，另有 237 张只找到一个，40 张两个都没找到。把两句对应的人工标注互换，mIoU 从 76.51% 降到 3.50%。[查看取样规则和失败统计](results/scale/REPORT.md)。
+**继续训练后精度基本持平。** Jittor mIoU 变化为 +0.0068 个百分点，按图片配对重采样的 95% 区间为 −0.0616 至 +0.0737 个百分点，包含零。原权重已在这个任务上充分训练。这里复现了官方权重的评测和整轮继续训练，未重跑论文的 50 轮训练日程。
+
+**同图换描述的检验**　1,405 张图包含一对不同的同类目标。给每个目标各选一句描述，使用原权重时，1,128 张图两句都找对了，另有 237 张只找到一个，40 张两个都没找到。把两句对应的人工标注互换，mIoU 从 76.51% 降到 3.50%。[查看取样规则和失败统计](results/scale/REPORT.md)。
 
 ![完整验证结果与双目标测试](results/scale/validation.png)
 

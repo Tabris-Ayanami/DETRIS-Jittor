@@ -43,6 +43,7 @@ python verify_scale.py --folder ../work/scale/full/evidence --predictions ../wor
 python scale_run.py torch train --cuda --batch 4 --lr 1e-6
 python scale_run.py torch tuned --cuda --batch 12
 python scale_eval.py
+python scale_alignment.py
 python verify_scale.py --folder ../work/scale/full/evidence --predictions ../work/scale/full --write-pairs
 python scale_figures.py --folder ../work/scale/full/evidence
 ```

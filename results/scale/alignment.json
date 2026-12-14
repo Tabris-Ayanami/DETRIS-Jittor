@@ -1,0 +1,29 @@
+{
+  "jittor": {
+    "steps": 10601,
+    "examples": 42404,
+    "mean_bce": 0.017812739157132575,
+    "min_bce": 0.00560147175565362,
+    "max_bce": 0.2248035967350006,
+    "first_1000_mean": 0.01815119434799999,
+    "last_1000_mean": 0.01803507142374292
+  },
+  "sampled_gpu_mib": {
+    "torch_base": {
+      "count": 118,
+      "max": 5446
+    },
+    "jittor_base": {
+      "count": 194,
+      "max": 6728
+    },
+    "jittor_train": {
+      "count": 1334,
+      "max": 11590
+    },
+    "jittor_tuned": {
+      "count": 257,
+      "max": 6726
+    }
+  }
+}

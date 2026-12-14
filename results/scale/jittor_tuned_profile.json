@@ -1,0 +1,41 @@
+{
+  "args": {
+    "framework": "jittor",
+    "stage": "tuned",
+    "size": 448,
+    "train": 16994,
+    "val": 1500,
+    "batch": 8,
+    "seed": 2026,
+    "lr": 1e-06,
+    "threads": 4,
+    "cuda": true,
+    "run": "full",
+    "limit": null,
+    "snapshot": 500
+  },
+  "version": "1.3.11.0",
+  "python": "3.11.18",
+  "numpy": "1.26.4",
+  "data": {
+    "which": "val",
+    "size": 448,
+    "images": 1500,
+    "references": 3811,
+    "examples": 10834,
+    "sha256": {
+      "data.npz": "5aff6399cb34bbddce7c1590f0b7e799964249484f73f90cde1d277ab095838e",
+      "images.npy": "3abc1a1c17a4618591a3567220bdd14ec98945e689e20e674f2942b3159a6fcc"
+    }
+  },
+  "trainable": 0,
+  "steps": 1355,
+  "examples": 10834,
+  "images": 1500,
+  "objects": 3811,
+  "seconds": 1285.5708482400005,
+  "median_s": 0.9446250790006161,
+  "steps_sha256": "2a4818e416df6923746d8b2b4ef9821402877dba9a9424279987357c3fabd548",
+  "file_sha256": "690aac9eda7d4a78f3da56e7918e69378ae84aeeb3f4f30719ff73f55300afc9",
+  "trained_sha256": "47af6fdd92bbbaeabe8b6628647ca1af80de2182752f9224fcde5d64716fb249"
+}
