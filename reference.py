@@ -59,17 +59,17 @@ def load(mode="none"):
 
 def observe(net, buf):
     blocks = net.dinov2.blocks
-    targets = dict(
-        text_adapter=net.txt_backbone.transformer.resblocks[1].adapter,
-        words=net.txt_backbone.ln_final,
-        aligner=blocks[1].adapter,
-        block4=blocks[4],
-        block8=blocks[8],
-        last=blocks[11].adapter,
-        final=net.dinov2.norm,
-        neck=net.neck,
-        decoder=net.decoder,
-    )
+    targets = {
+        "text_adapter": net.txt_backbone.transformer.resblocks[1].adapter,
+        "words": net.txt_backbone.ln_final,
+        "aligner": blocks[1].adapter,
+        "block4": blocks[4],
+        "block8": blocks[8],
+        "last": blocks[11].adapter,
+        "final": net.dinov2.norm,
+        "neck": net.neck,
+        "decoder": net.decoder,
+    }
 
     def hook(k):
         def capture(m, args, x):
@@ -85,7 +85,9 @@ def export(sizes):
     torch.set_num_threads(8)
     net = load()
     state = {
-        k: v.numpy() for k, v in net.state_dict().items() if not k.endswith(".num_batches_tracked")
+        k: v.numpy()
+        for k, v in net.state_dict().items()
+        if not k.endswith(".num_batches_tracked")
     }
     np.savez(ASSETS / "weights.npz", **state)
     print(

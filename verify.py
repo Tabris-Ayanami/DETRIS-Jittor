@@ -1,4 +1,4 @@
-"""Offline arithmetic checks; --rescore also replays the 256 masks using public annotations."""
+"""Offline arithmetic checks. --rescore also replays the masks using public annotations."""
 
 import argparse
 import csv
@@ -40,6 +40,8 @@ def check_order(logs, keys, epochs):
 
 def verify_profile(profile, steps, fingerprint):
     assert profile["manifest"] == fingerprint and profile["steps"] == len(steps)
+    close(profile["first_seconds"], steps[0]["seconds"])
+    assert profile["peak_process_mib"] > 0
     seq = [s["seconds"] for s in steps[2:]]
     close(profile["median_seconds_after_2"], np.median(seq))
     close(profile["samples_per_second_after_2"], len(seq) / sum(seq))
@@ -112,7 +114,8 @@ def verify(folder, rescore=False):
         gt = rescore_data(val)
     for size, epochs in [(224, 3), (448, 1)]:
         layers = summary["layers"][str(size)]
-        assert len(layers) == 10 and max(x["rel_l2"] for x in layers.values()) < 1e-3
+        assert len(layers) == 10 and all(0 <= x["rel_l2"] < 1e-3 for x in layers.values())
+        assert layers["logits"]["shape"] == [1, 1, size // 14 * 4, size // 14 * 4]
         info = summary["train"][str(size)]
         logs = [log(folder / f"{size}_train_{fw}.jsonl") for fw in BACKENDS]
         check_order(logs, [r["key"] for r in train], epochs)
@@ -130,6 +133,9 @@ def verify(folder, rescore=False):
         assert max(gaps) < 1e-3
         for fw, seq in zip(BACKENDS, logs):
             verify_profile(info["profiles"][fw], seq, fingerprint)
+            args = info["profiles"][fw]["args"]
+            assert args["framework"] == fw and args["size"] == size and args["mode"] == "all"
+            assert args["seed"] == 2026 and args["epochs"] == epochs and args["lr"] == 3e-6
             for e, pair in info["epochs"].items():
                 close(pair[fw], np.mean([r["bce"] for r in seq if r["epoch"] == int(e)]))
         grads = rows(folder / f"{size}_gradients.csv")
@@ -143,33 +149,50 @@ def verify(folder, rescore=False):
         close(info["delta_cos"], np.sum(t * j * c) / np.linalg.norm(t) / np.linalg.norm(j))
         assert info["delta_cos"] > 0.99
         print(f"{size} px: {len(gaps)} matched training steps, max BCE gap {max(gaps):.3g}")
-        for stage in ("base", "tuned"):
+        stages = ["base", "tuned"]
+        if size == 224 and "224_no_ta" in summary["validation"]:
+            stages.extend(["no_ta", "no_da", "neither"])
+        for stage in stages:
             label = f"{size}_{stage}"
             metric = summary["validation"][label]
             records = rows(folder / (label + ".csv"))
-            test = [log(folder / f"{label}_{fw}.jsonl") for fw in BACKENDS]
-            check_order(test, [r["key"] for r in val], 1)
+            standard = stage in ("base", "tuned")
+            if standard:
+                test = [log(folder / f"{label}_{fw}.jsonl") for fw in BACKENDS]
+                check_order(test, [r["key"] for r in val], 1)
+                assert [r["key"] for r in test[0]] == [r["key"] for r in val]
             assert len(records) == len(val) == metric["n"]
             with np.load(folder / (label + "_logits.npz")) as z:
                 assert len(z.files) == len(val) * 2
                 for i, (item, row) in enumerate(zip(val, records)):
                     k = item["key"]
-                    assert (
-                        row["key"] == test[0][i]["key"] == k and row["expression"] == item["text"]
-                    )
+                    assert row["key"] == k and row["expression"] == item["text"]
                     a, b = [z[fw + "_" + k] for fw in BACKENDS]
                     assert a.shape == b.shape == (1, 1, size // 14 * 4, size // 14 * 4)
                     assert np.isfinite(a).all() and np.isfinite(b).all()
                     close(np.abs(a - b).mean(), row["logit_mae"], tol=1e-8)
                     if rescore:
                         check_masks(z, item, val[i ^ 1], row, gt, size)
-            for fw, seq in zip(BACKENDS, test):
-                verify_profile(metric["profiles"][fw], seq, fingerprint)
+            for idx, fw in enumerate(BACKENDS):
+                if standard:
+                    verify_profile(metric["profiles"][fw], test[idx], fingerprint)
+                    args = metric["profiles"][fw]["args"]
+                    assert args["framework"] == fw and args["size"] == size
+                    assert args["tuned"] == (stage == "tuned")
+                else:
+                    control = metric["profiles"][fw]
+                    assert (
+                        control["manifest"] == fingerprint and control["restored_rel_l2"] < 1e-4
+                    )
+                    assert len(control["parameters"]) == 24
                 m = metric[fw]
                 intersection = np.array([int(r[fw + "_I"]) for r in records])
                 union = np.array([int(r[fw + "_U"]) for r in records])
                 other = np.array([float(r[fw + "_other"]) for r in records])
                 iou = intersection / (union + 1e-6)
+                np.testing.assert_allclose(
+                    iou, [float(r[fw + "_iou"]) for r in records], atol=1e-10
+                )
                 assert np.all((intersection >= 0) & (intersection <= union) & (union > 0))
                 close(m["miou"], iou.mean())
                 close(m["oiou"], intersection.sum() / union.sum())
@@ -181,6 +204,11 @@ def verify(folder, rescore=False):
                     close(m["pr" + str(t)], (iou > t / 100).mean())
             close(metric["disagree"], sum(int(r["disagree"]) for r in records))
             close(metric["pixels"], sum(int(r["pixels"]) for r in records))
+            close(metric["mean_logit_mae"], np.mean([float(r["logit_mae"]) for r in records]))
+            close(
+                metric["max_iou_gap"],
+                max(abs(float(r["torch_iou"]) - float(r["jittor_iou"])) for r in records),
+            )
             assert abs(metric["torch"]["miou"] - metric["jittor"]["miou"]) < 0.001
             assert metric["disagree"] / metric["pixels"] < 0.001
             print(

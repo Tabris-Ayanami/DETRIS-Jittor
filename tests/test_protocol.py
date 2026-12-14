@@ -14,7 +14,8 @@ from verify import check_order
 class Protocol(unittest.TestCase):
     def test_keep_eot(self):
         class BPE:
-            encoder = {"<|startoftext|>": 49406, "<|endoftext|>": 49407}
+            def __init__(self):
+                self.encoder = {"<|startoftext|>": 49406, "<|endoftext|>": 49407}
 
             def encode(self, text):
                 return list(range(len(text)))
@@ -30,7 +31,9 @@ class Protocol(unittest.TestCase):
             x, mat, inv = image_input(np.zeros((h, w, 3), np.uint8), 224)
             self.assertEqual(x.dtype, np.float32)
             self.assertEqual(x.shape, (3, 224, 224))
-            self.assertTrue(np.allclose(inv @ np.vstack([mat, (0, 0, 1)]), np.eye(2, 3), atol=1e-6))
+            self.assertTrue(
+                np.allclose(inv @ np.vstack([mat, (0, 0, 1)]), np.eye(2, 3), atol=1e-6)
+            )
 
     def test_nearest_target(self):
         import cv2
@@ -53,7 +56,7 @@ class Protocol(unittest.TestCase):
 
     def test_pairs_and_averaging(self):
         scores = [
-            dict(a_iou=i / u, a_I=i, a_U=u, a_other=0.1)
+            {"a_iou": i / u, "a_I": i, "a_U": u, "a_other": 0.1}
             for i, u in [(4, 5), (1, 2), (9, 10), (4, 5)]
         ]
         m = pair_metrics(scores, "a")
@@ -75,7 +78,7 @@ class Protocol(unittest.TestCase):
             self.assertFalse(selected(k, "none"))
 
     def test_bad_pairing(self):
-        a = dict(key="train_1", epoch=1, step=1, seconds=0.1)
+        a = {"key": "train_1", "epoch": 1, "step": 1, "seconds": 0.1}
         b = dict(a, key="train_2")
         with self.assertRaises(AssertionError):
             check_order([[a], [b]], ["train_1"], 1)

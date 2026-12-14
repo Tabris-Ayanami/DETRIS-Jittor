@@ -26,12 +26,12 @@ def check(size):
             a, b = v.numpy(), targets[k]
             assert a.shape == b.shape
             diff = np.abs(a - b)
-            report[k] = dict(
-                shape=list(a.shape),
-                max_abs=float(diff.max()),
-                mae=float(diff.mean()),
-                rel_l2=float(np.linalg.norm(diff) / np.linalg.norm(b)),
-            )
+            report[k] = {
+                "shape": list(a.shape),
+                "max_abs": float(diff.max()),
+                "mae": float(diff.mean()),
+                "rel_l2": float(np.linalg.norm(diff) / np.linalg.norm(b)),
+            }
             print(k, report[k], round(time.perf_counter() - t, 2), flush=True)
     dump(folder / "layers.json", report)
     assert max(v["rel_l2"] for v in report.values()) < 1e-3, report

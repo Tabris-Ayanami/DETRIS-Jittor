@@ -150,7 +150,9 @@ class DETRIS(jt.Module):
             p = f"dinov2.blocks.{i}."
             z = self.norm(x, p + "norm1", 1e-6)
             qkv = jt.chunk(self.linear(z, p + "attn.qkv"), 3, dim=-1)
-            x = x + self.w[p + "ls1.gamma"] * self.linear(self.attention(*qkv, 12), p + "attn.proj")
+            x = x + self.w[p + "ls1.gamma"] * self.linear(
+                self.attention(*qkv, 12), p + "attn.proj"
+            )
             z = self.norm(x, p + "norm2", 1e-6)
             y = self.linear(nn.gelu(self.linear(z, p + "mlp.fc1")), p + "mlp.fc2")
             if i in ADAPTERS:

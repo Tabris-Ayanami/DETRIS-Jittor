@@ -55,22 +55,27 @@ def main():
             logits = net(jt.array(x[None]).stop_grad(), jt.array(ids).stop_grad())
             # Same order as the author's evaluation path, implemented here in Jittor.
             prob = nn.interpolate(
-                jt.sigmoid(logits), size=(args.size, args.size), mode="bicubic", align_corners=True
+                jt.sigmoid(logits),
+                size=(args.size, args.size),
+                mode="bicubic",
+                align_corners=True,
             ).numpy()[0, 0]
-            pred = cv2.warpAffine(prob, inv, (w, h), flags=cv2.INTER_CUBIC, borderValue=0.0) > 0.35
+            pred = (
+                cv2.warpAffine(prob, inv, (w, h), flags=cv2.INTER_CUBIC, borderValue=0.0) > 0.35
+            )
             name = f"mask_{i:02d}.png"
             if not cv2.imwrite(str(args.out / name), pred.astype(np.uint8) * 255):
                 raise OSError(name)
             np.save(args.out / f"logits_{i:02d}.npy", logits.numpy())
-            row = dict(
-                image=args.image.name,
-                expression=text,
-                file=name,
-                pixels=int(pred.sum()),
-                clipped=len(enc.encode(text)) > 15,
-                size=args.size,
-                tuned=args.tuned,
-            )
+            row = {
+                "image": args.image.name,
+                "expression": text,
+                "file": name,
+                "pixels": int(pred.sum()),
+                "clipped": len(enc.encode(text)) > 15,
+                "size": args.size,
+                "tuned": args.tuned,
+            }
             print(row, flush=True)
             records.append(row)
     dump(args.out / "predictions.json", records)

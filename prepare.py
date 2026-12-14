@@ -70,7 +70,9 @@ def source():
         (["rev-parse", "HEAD"], REV),
         (["status", "--porcelain", "-uno"], ""),
     ]:
-        result = subprocess.check_output(["git", "-C", str(UPSTREAM), *command], text=True).strip()
+        result = subprocess.check_output(
+            ["git", "-C", str(UPSTREAM), *command], text=True
+        ).strip()
         if result != expected:
             raise RuntimeError(f"Need a clean author checkout at {REV} in {UPSTREAM}")
 
@@ -106,7 +108,9 @@ def image_file(pair):
     published = Path(__file__).resolve().parent / "results" / "manifest.json"
     known = {}
     if published.is_file():
-        known = {m["image"]: m["sha256"] for m in json.loads(published.read_text(encoding="utf-8"))}
+        known = {
+            m["image"]: m["sha256"] for m in json.loads(published.read_text(encoding="utf-8"))
+        }
     fetch(path, COCO + name, known.get(name))
     return path
 
@@ -161,18 +165,18 @@ def main():
                     inv=inv,
                 )
             manifest.append(
-                dict(
-                    key=key,
-                    split=r["split"],
-                    image_id=r["image_id"],
-                    ann=r["ann_id"],
-                    ref=r["ref_id"],
-                    category=r["category_id"],
-                    sent_id=sent["sent_id"],
-                    text=sent["sent"],
-                    image=path.name,
-                    sha256=digest(path),
-                )
+                {
+                    "key": key,
+                    "split": r["split"],
+                    "image_id": r["image_id"],
+                    "ann": r["ann_id"],
+                    "ref": r["ref_id"],
+                    "category": r["category_id"],
+                    "sent_id": sent["sent_id"],
+                    "text": sent["sent"],
+                    "image": path.name,
+                    "sha256": digest(path),
+                }
             )
             print(key, r["image_id"], sent["sent"])
     dump(WORK / "manifest.json", manifest)

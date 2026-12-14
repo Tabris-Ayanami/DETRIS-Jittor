@@ -40,7 +40,9 @@ class Reference:
         if mode != "none":
             # Select the author's training loss without enabling dropout or batch statistics.
             self.net.training = True
-            self.optim = torch.optim.Adam(list(self.trainable.values()), lr=args.lr, foreach=False)
+            self.optim = torch.optim.Adam(
+                list(self.trainable.values()), lr=args.lr, foreach=False
+            )
 
     def step(self, x, ids, mask, index):
         t = self.t
@@ -157,7 +159,9 @@ def main():
     # A stopped rerun must not appear complete using a previous profile.
     (dest / "profile.json").unlink(missing_ok=True)
     manifest = WORK / "manifest.json"
-    data = [r for r in read(manifest) if r["split"] == ("train" if train else "val")][: args.limit]
+    data = [r for r in read(manifest) if r["split"] == ("train" if train else "val")][
+        : args.limit
+    ]
     assert data
     samples = {}
     for r in data:
@@ -182,7 +186,7 @@ def main():
                 key = data[i]["key"]
                 x, ids, mask = samples[key]
                 index = len(rows) + 1
-                row = dict(step=index, epoch=epoch, key=key)
+                row = {"step": index, "epoch": epoch, "key": key}
                 start = time.perf_counter()
                 if train:
                     loss, grads = backend.step(x, ids, mask, index)
@@ -202,20 +206,20 @@ def main():
     if train:
         np.savez(dest / "trained.npz", **backend.weights())
     warm = [r["seconds"] for r in rows[2:]]
-    profile = dict(
-        args=vars(args),
-        version=backend.version,
-        os=platform.system(),
-        python=platform.python_version(),
-        numpy=np.__version__,
-        manifest=digest(manifest),
-        trainable=count,
-        steps=len(rows),
-        peak_process_mib=peak_mib(),
-        first_seconds=rows[0]["seconds"],
-        median_seconds_after_2=float(np.median(warm)) if warm else None,
-        samples_per_second_after_2=len(warm) / sum(warm) if warm else None,
-    )
+    profile = {
+        "args": vars(args),
+        "version": backend.version,
+        "os": platform.system(),
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "manifest": digest(manifest),
+        "trainable": count,
+        "steps": len(rows),
+        "peak_process_mib": peak_mib(),
+        "first_seconds": rows[0]["seconds"],
+        "median_seconds_after_2": float(np.median(warm)) if warm else None,
+        "samples_per_second_after_2": len(warm) / sum(warm) if warm else None,
+    }
     dump(dest / "profile.json", profile)
     print(profile)
 

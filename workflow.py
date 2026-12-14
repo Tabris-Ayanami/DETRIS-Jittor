@@ -63,7 +63,9 @@ def main():
             invoke(prefix, "run.py", fw, "train", "--size", size, "--epochs", epochs)
             invoke(prefix, "run.py", fw, "test", "--size", size)
             invoke(prefix, "run.py", fw, "test", "--size", size, "--tuned")
-    invoke(ref, "evaluate.py")
+    for prefix, fw in [(ref, "torch"), (jt, "jittor")]:
+        invoke(prefix, "probe.py", fw, "--threads", 4)
+    invoke(ref, "evaluate.py", "--probes")
     invoke(ref, "verify.py", "--fresh", "--rescore")
 
 

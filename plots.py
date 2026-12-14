@@ -96,7 +96,9 @@ def paired(dest, rows):
     left, right = [np.array([r["jittor_iou"] for r in rows[i::2]]) for i in (0, 1)]
     ax.hlines(y, left, right, color="#b5c9d3", lw=2)
     ax.scatter(left, y, s=64, color=BLUE, label="Query A", zorder=4, edgecolor="white")
-    ax.scatter(right, y, s=60, color=RED, marker="D", label="Query B", zorder=5, edgecolor="white")
+    ax.scatter(
+        right, y, s=60, color=RED, marker="D", label="Query B", zorder=5, edgecolor="white"
+    )
     ax.axvline(0.5, ls="--", lw=1.4, color=MUTE)
     ax.set(
         yticks=y,
@@ -168,7 +170,11 @@ def examples(dest, rows, masks, gts, val):
                     pred = masks[fw + "_" + k].astype(np.uint8)
                     codes = gt + 2 * pred
                     a.imshow(
-                        codes, cmap=ListedColormap(colors), interpolation="nearest", vmin=0, vmax=3
+                        codes,
+                        cmap=ListedColormap(colors),
+                        interpolation="nearest",
+                        vmin=0,
+                        vmax=3,
                     )
                     a.set_title(f"{title}    IoU {r[fw + '_iou']:.3f}", fontsize=11)
                 for a in ax:
@@ -215,7 +221,11 @@ def resolution(dest, base):
             va="center",
         )
         for col, (arr, color) in enumerate(
-            [(large[2][k], DARK), (small[1]["jittor_" + k], BLUE), (large[1]["jittor_" + k], TEAL)]
+            [
+                (large[2][k], DARK),
+                (small[1]["jittor_" + k], BLUE),
+                (large[1]["jittor_" + k], TEAL),
+            ]
         ):
             ax = axes[j, col]
             ax.imshow(
