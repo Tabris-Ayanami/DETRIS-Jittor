@@ -17,7 +17,7 @@
 | 图像 | opencv-python-headless 5.1.0.95，pycocotools 2.0.11 | 训练和测试读取已处理数组。独立 JPEG 推理测试过 OpenCV 4.11.0.86 和 5.1.0.95 |
 | 其他 | pyarrow 26.0.1，matplotlib 3.11.2，psutil 7.2.2，loguru 0.8.0，fvcore 0.1.5.post20221221，requests 2.32.4，ftfy 6.3.1，regex 2026.12.10 | Pillow 10.4.0，原图推理另用 ftfy 6.3.1 和 regex 2024.11.6 |
 
-两端都只使用 CPU。未用本机 GPU、Colab 或付费计算。没有测过跨 GPU、混合精度或多图批处理。表中版本来自本次运行，requirements 文件给出安装范围。不同 BLAS、OpenCV 和框架版本可能带来末位差异。
+这组小实验只使用 CPU，单张图像逐步处理。另在 [Colab L4](../results/scale/REPORT.md) 上用多图批处理跑完一轮训练并复测。表中版本来自本机运行，requirements 文件给出安装范围。不同 BLAS、OpenCV 和框架版本可能带来末位差异。
 
 **复跑时注意图像插值版本。** 正式训练、测试和重计分由参考环境统一处理图像，固定 OpenCV 5.1.0.95。独立的 `predict.py` 需要在 Jittor 环境直接读图。为兼容 NumPy 1.26，默认安装 OpenCV 4.11。实际对照中，两个版本解码同一张斑马照片得到的 RGB 完全相同，仿射缩放后的部分像素有差异。使用隔离的 5.1.0.95 包做附加检查时，两句预测的 logits 都与正式 Jittor 测试逐值一致。若需逐像素核对已发布结果，请用参考环境的 `verify.py --rescore`。
 

@@ -1,0 +1,42 @@
+{
+  "args": {
+    "framework": "torch",
+    "stage": "train",
+    "size": 448,
+    "train": 16994,
+    "val": 1500,
+    "batch": 4,
+    "seed": 2026,
+    "lr": 1e-06,
+    "threads": 4,
+    "cuda": true,
+    "run": "full",
+    "limit": null,
+    "snapshot": 500
+  },
+  "version": "2.14.1+cu130",
+  "python": "3.13.18",
+  "numpy": "2.4.6",
+  "data": {
+    "which": "train",
+    "size": 448,
+    "images": 16994,
+    "references": 42404,
+    "examples": 42404,
+    "sha256": {
+      "data.npz": "630b0e60e29709671e0df38c420bf1a95a2717372415f5b47104a2164b0183e8",
+      "images.npy": "3ce4264d4a1ad3f9447cc422c0e672579735165329dde1614e2ceefeea1cabbf",
+      "mask.npy": "f7d2fae3ce6c1f37752da5634652b5de2ec281107b2d1fb9be6a93bfdd4c9b5a"
+    }
+  },
+  "trainable": 25518129,
+  "steps": 10601,
+  "examples": 42404,
+  "images": 16994,
+  "objects": 42404,
+  "seconds": 7355.111703221,
+  "median_s": 0.6297499510001217,
+  "steps_sha256": "e85c55eb845fcc23217b53fb24d224d5f6b6cac0dad56225dd370a2ba6ef625c",
+  "file_sha256": "aaad53cae05a62e4899eeb238ac139843b1142a7be770aded4c26ef4d6f5e78f",
+  "trained_sha256": null
+}

@@ -102,10 +102,12 @@ def audit(folder):
                 assert p["trained_sha256"] is None
         assert count == len(ids) and p["images"] == len({x[0] for x in ids})
         assert p["objects"] == len({x[1] for x in ids})
+        if not a["limit"]:
+            assert p["images"] == p["data"]["images"] == a[p["data"]["which"]]
+            assert p["objects"] == p["data"]["references"]
     if len(trainsets) == 2:
         left, right = trainsets.values()
-        n = min(len(left), len(right))
-        assert left[:n] == right[:n]
+        assert left == right, "The two training sequences must match, including their lengths"
         for k in ["batch", "lr", "seed", "size"]:
             assert trains["torch"]["args"][k] == trains["jittor"]["args"][k]
         assert trains["torch"]["data"] == trains["jittor"]["data"]

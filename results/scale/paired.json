@@ -18,6 +18,14 @@
       "zero_hit": 40,
       "both_prefer_own": 1232
     },
+    "torch_tuned": {
+      "correct_mIoU": 76.55996146479283,
+      "swapped_mIoU": 3.611531474443313,
+      "both_hit": 1127,
+      "one_hit": 238,
+      "zero_hit": 40,
+      "both_prefer_own": 1229
+    },
     "jittor_tuned": {
       "correct_mIoU": 76.55989288300822,
       "swapped_mIoU": 3.611554678579973,

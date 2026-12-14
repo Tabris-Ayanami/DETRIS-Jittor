@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from inputs import MEAN, STD, image_input, warp_rgb
+from scale_alignment import summarize
 from scale_pairs import analyze_pairs, counterfactual, pairs
 from scale_run import batch
 from scale_stats import analyze
@@ -21,6 +22,25 @@ def table(path, rows):
 
 
 class Scale(unittest.TestCase):
+    def test_same_examples_for_every_loss_comparison(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            data = [{"sid": i} for i in range(3)]
+            for fw, loss in [("torch", 0.25), ("jittor", 0.5)]:
+                table(folder / f"{fw}_train_ids.csv", data)
+                table(
+                    folder / f"{fw}_train_steps.csv",
+                    [{"n": 2, "bce": loss}, {"n": 1, "bce": 1.0}],
+                )
+            result = summarize(folder)
+            self.assertEqual(result["torch"]["mean_bce"], 0.5)
+            self.assertEqual(result["abs_bce_diff"]["mean"], 0.125)
+            self.assertEqual(result["abs_bce_diff"]["max_step"], 1)
+            for mismatch in (data[::-1], data[:-1]):
+                table(folder / "jittor_train_ids.csv", mismatch)
+                with self.assertRaises(AssertionError):
+                    summarize(folder)
+
     def test_packed_equals_single(self):
         rgb = np.random.default_rng(29).integers(0, 256, (49, 61, 3), dtype=np.uint8)
         warped, _, _ = warp_rgb(rgb, 224)
