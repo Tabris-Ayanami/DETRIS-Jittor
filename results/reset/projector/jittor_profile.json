@@ -1,0 +1,18 @@
+{
+  "framework": "jittor",
+  "version": "1.3.11.0",
+  "numpy": "1.26.4",
+  "python": "3.10.12",
+  "system": "Linux",
+  "batch": 1,
+  "lr": 0.0001,
+  "seed": 2026,
+  "size": 224,
+  "threads": 8,
+  "cpus": 8,
+  "init": "4010e75c8aa08e1fc53fa00be0dd86925dea572fa0c6fc6bafbe10bab39c2825",
+  "changed": 1182464,
+  "updated": "71bf9e990722b19c43ee18f4cab14b60968fc36bda347317adcb1d96f691bbc7",
+  "process_mib_before": 947.39453125,
+  "process_mib_train": 954.640625
+}

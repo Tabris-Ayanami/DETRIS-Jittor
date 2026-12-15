@@ -48,7 +48,7 @@ def main():
     x, _, inv = image_input(rgb, args.size)
     h, w = rgb.shape[:2]
     args.out.mkdir(exist_ok=True, parents=True)
-    records = []
+    records, previews = [], []
     with jt.no_grad():
         for i, text in enumerate(args.text, 1):
             ids = encode(text, enc)[None]
@@ -66,11 +66,21 @@ def main():
             name = f"mask_{i:02d}.png"
             if not cv2.imwrite(str(args.out / name), pred.astype(np.uint8) * 255):
                 raise OSError(name)
+            # Colour only the actual foreground pixels. Keep the original binary mask.
+            overlay = bgr.copy()
+            tint = np.array([165, 215, 0], dtype=np.float32)
+            overlay[pred] = np.rint(0.48 * bgr[pred] + 0.52 * tint).astype(np.uint8)
+            preview = f"overlay_{i:02d}.png"
+            if not cv2.imwrite(str(args.out / preview), overlay):
+                raise OSError(preview)
+            if len(args.text) == 2:
+                previews.append(overlay)
             np.save(args.out / f"logits_{i:02d}.npy", logits.numpy())
             row = {
                 "image": args.image.name,
                 "expression": text,
                 "file": name,
+                "overlay": preview,
                 "pixels": int(pred.sum()),
                 "clipped": len(enc.encode(text)) > 15,
                 "size": args.size,
@@ -79,6 +89,9 @@ def main():
             print(row, flush=True)
             records.append(row)
     dump(args.out / "predictions.json", records)
+    # Left-to-right order matches the two input queries and predictions.json.
+    if previews and not cv2.imwrite(str(args.out / "pair.png"), np.hstack(previews)):
+        raise OSError("pair.png")
     print("Masks saved in", args.out)
 
 

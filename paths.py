@@ -37,6 +37,7 @@ def selected(k, mode):
         return False
     return {
         "none": False,
+        "projector": k.startswith("proj.txt."),
         "last": k.startswith(("dinov2.blocks.11.adapter.", "proj.txt.")),
         "adapters": ".adapter." in k or k.startswith("proj.txt."),
         "all": ".adapter." in k or k.startswith(("proj.", "neck.", "decoder.")),

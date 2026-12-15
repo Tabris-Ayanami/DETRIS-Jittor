@@ -24,12 +24,8 @@ from model.layers import Decoder, Neck, Projector
 from model.segmenter import DETRIS
 
 
-def load(mode="none"):
-    ckpt = ASSETS / "base_refcoco.pth"
-    if digest(ckpt) != "f52c5b00b713281c7c894d17003bd641b11e2a9a993f41e44a4a06ad2ca431d5":
-        raise ValueError("Unexpected checkpoint SHA-256")
-    state = torch.load(ckpt, map_location="cpu", weights_only=True)["state_dict"]
-    state = {k.removeprefix("module."): t for k, t in state.items()}
+def build():
+    """Construct all modules without reading any trained weights."""
     layers = list(range(1, 12, 2))
     net = DETRIS.__new__(DETRIS)
     nn.Module.__init__(net)
@@ -49,6 +45,16 @@ def load(mode="none"):
     net.neck = Neck([768] * 3, [256, 512, 1024], [1] * 3)
     net.decoder = Decoder(3, 512, 8, 512, 0.1, False)
     net.proj = Projector(512, 256, 3)
+    return net
+
+
+def load(mode="none"):
+    ckpt = ASSETS / "base_refcoco.pth"
+    if digest(ckpt) != "f52c5b00b713281c7c894d17003bd641b11e2a9a993f41e44a4a06ad2ca431d5":
+        raise ValueError("Unexpected checkpoint SHA-256")
+    state = torch.load(ckpt, map_location="cpu", weights_only=True)["state_dict"]
+    state = {k.removeprefix("module."): t for k, t in state.items()}
+    net = build()
     net.load_state_dict(state, strict=True)
     net.eval()
     # Freeze BatchNorm moments and all dropout for deterministic gradient comparisons.

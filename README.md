@@ -25,7 +25,100 @@
 
 ![完整验证结果与双目标测试](results/scale/validation.png)
 
-## CPU 小样本实验
+### 逐步训练日志与损失曲线
+
+两个进程各自执行反向传播和 Adam 更新。下表节选相同步数的日志，保留八位小数，完整记录见 [PyTorch](results/scale/torch_train_steps.csv) 与 [Jittor](results/scale/jittor_train_steps.csv)。
+
+| 步数 | PyTorch BCE | Jittor BCE |
+| ---: | ---: | ---: |
+| 1 | 0.01711789 | 0.01711756 |
+| 6,084 | 0.09874327 | 0.09878828 |
+| 10,601 | 0.02146772 | 0.02146651 |
+
+![10,601 步续训的双框架损失与逐步绝对差](results/scale/training.png)
+
+整轮平均绝对差为 7.13 × 10⁻⁷。第 6,084 步是单步差的最大值，约 4.50 × 10⁻⁵。[对齐统计](results/scale/alignment.json)与[梯度记录](results/scale/first_gradients.json)用于比较训练过程。微调前后效果请看相同验证集。
+
+### Colab L4 性能日志
+
+训练阶段每批 4 个样本，共 10,601 步。表中的首批计时含首批计算、可能的即时编译与梯度抽查。单批中位数跳过前两批。
+
+| 框架与训练记录 | 首批 | 单批中位数 | 整轮 | 进程显存采样最大值 |
+| --- | ---: | ---: | ---: | ---: |
+| [PyTorch 2.14.1](results/scale/torch_train_profile.json) | 3.71 秒 | 0.630 秒 | 7,355.11 秒 | 7,870 MiB |
+| [Jittor 1.3.11.0](results/scale/jittor_train_profile.json) | 126.83 秒 | 0.601 秒 | 6,693.95 秒 | 11,590 MiB |
+
+[显存记录](results/scale/gpu.csv)约每 5 秒采样，可能漏掉短时峰值。监测到的 3,720 MiB 差额可能包含中间张量、已预留空间及其他运行时开销。现有数据无法拆分其来源。两个进程曾共用一张卡，重载验证的批量也不同，PyTorch 每批 12 个样本、Jittor 每批 8 个，分别用时 [660.31 秒](results/scale/torch_tuned_profile.json)和 [1,285.57 秒](results/scale/jittor_tuned_profile.json)。这些时间仅反映本次运行条件。
+
+### 从数据准备到 GPU 训练、验证与核验
+
+在 Linux 仓库根目录运行。[Colab 笔记本](colab_refcoco.ipynb)演示了完整环境配置。主解释器 `python` 使用 PyTorch 2.14.1 与 CUDA 13.0，Jittor 1.3.11.0 进程单独使用 Python 3.11、CUDA 12.2、cuDNN 8 和 g++ 12。按[环境说明](docs/environment.md)安装依赖，先把 `JT` 设为计图解释器的绝对路径，并为它配置工具链。完整流程需下载 18,494 张图，建议预留 60 GB 临时空间。Colab 会消耗计算单元。
+
+```bash
+export OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=1 NVIDIA_TF32_OVERRIDE=0
+# 检查作者实现、获取共享权重和标注，转换固定位置表
+python prepare.py
+python reference.py
+python scale_data.py --train 16994 --val 1500 --workers 12
+python scale_pack.py --size 448 --train 16994 --val 1500
+
+# 两边先跑作者原权重，再独立训练，重新读回各自的参数
+python scale_run.py torch base --cuda --batch 12
+"$JT" scale_run.py jittor base --cuda --batch 8
+"$JT" scale_run.py jittor train --cuda --batch 4 --lr 1e-6
+"$JT" scale_run.py jittor tuned --cuda --batch 8
+python scale_run.py torch train --cuda --batch 4 --lr 1e-6
+python scale_run.py torch tuned --cuda --batch 12
+
+# 在原图尺寸统一计分，复核像素和配对结果
+python scale_eval.py
+python scale_alignment.py
+python verify_scale.py --folder ../work/scale/full/evidence --predictions ../work/scale/full --write-pairs
+python scale_figures.py --folder ../work/scale/full/evidence
+```
+
+上面按顺序执行以减少资源竞争。外部显存采样另行记录，运行命令本身不生成 `gpu.csv`。仅核对公开日志可在安装 NumPy 后运行 `python verify_scale.py`。
+
+## 补充实验　未训练的参数能否学出选区
+
+训练与验证各 16 张不同的照片、32 句描述。两种条件各自固定起点，在相同的样本顺序上分别运行 PyTorch 与 Jittor。输入 224 × 224，Adam 学习率 10⁻⁴，每批 1 句，4 轮共 128 步。所有验证描述均计分，固定阈值 0.35。两组实验都保留主干，不能与上面的 10,834 句完整验证直接比较。
+
+| 重新初始化并训练的部分 | 框架 | 第一轮至第四轮平均 BCE | 初始验证 mIoU | 末轮验证 mIoU | 最终空掩码 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 全部适配器和分割头 | PyTorch | 0.4997 → 0.2859 | 10.64% | 0.87% | 31 / 32 |
+| 全部适配器和分割头 | Jittor | 0.5005 → 0.3101 | 10.64% | 0.00% | 32 / 32 |
+| 仅最后的文字投影层 | PyTorch | 0.2991 → 0.0884 | 14.55% | 61.31% | 0 / 32 |
+| 仅最后的文字投影层 | Jittor | 0.2991 → 0.0884 | 14.55% | 61.31% | 0 / 32 |
+
+**全部重置的四轮训练失败了。** 损失下降时模型仍可能大量选择背景，双框架逐步损失平均绝对差为 0.04225。观察到这个结果后，增加一组只重置 `proj.txt` 的对照。保留已有的任务特征时，两个框架都能重新学习从句向量生成卷积核，逐步损失平均绝对差为 1.57 × 10⁻⁷。两组同时改变了重置范围和参与优化的参数，无法把差异归因于某一个模块。
+
+| 重置全部任务模块 | 只重置文字投影层 |
+| --- | --- |
+| ![全部重置的平均损失](results/reset/epochs.png) | ![仅重置投影层的平均损失](results/reset/projector/epochs.png) |
+| ![前后对照，出现空选区](results/reset/masks.png) | ![前后对照，保留任务特征](results/reset/projector/masks.png) |
+
+两组均展示按编号顺序取出的首对训练和验证样本。列依次为标注、两框架初始预测、两框架末轮预测。运行 `python reset_report.py` 可离线检查[全部重置](results/reset/summary.json)与[仅投影层](results/reset/projector/summary.json)的损失、交并像素、样本顺序及计时汇总。[复跑命令、限制与逐句记录](docs/reset.md)。
+
+### 同机 CPU 计时
+
+采用全部任务模块重置条件。在同一台 WSL2 Ubuntu 22.04 中固定相同的 8 个逻辑处理器，两个进程先后执行。每批 1 句，先将数据放入内存。推理计至结果转回 NumPy，训练包含反向传播、参数更新与同步。两项均跳过前 3 批，统计第 4–53 批。峰值为截至训练结束的进程最大常驻内存，包含加载与初始验证。
+
+| 框架 | 推理中位数 | 训练首步 | 训练中位数 | 50 步训练累计 | 128 步训练累计 | 进程内存峰值 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [PyTorch 2.8.0+cpu](results/reset/torch_profile.json) | [0.346 秒](results/reset/torch_before.csv) | 0.934 秒 | [0.873 秒](results/reset/torch_train.csv) | 44.35 秒 | 111.50 秒 | 1,762.4 MiB |
+| [Jittor 1.3.11.0](results/reset/jittor_profile.json) | [0.688 秒](results/reset/jittor_before.csv) | 6.190 秒 | [3.388 秒](results/reset/jittor_train.csv) | 170.58 秒 | 442.57 秒 | 1,637.7 MiB |
+
+这些 CPU 数据来自单次顺序运行，系统仍可能有后台负载。无法用它们解释 GPU 显存差异。
+
+## 查看一张原图与两套预测
+
+以下原图由 COCO 数据源提供，仓库只保存评测图。示例按原来 16 组验证图中两句较低 IoU 最高的规则选出。左侧人物与女士两句分别得到 0.962 和 0.958。也可查看[选错人的反例](results/hard_pair.png)。
+
+| [COCO 图 575461](https://s3.amazonaws.com/images.cocodataset.org/train2014/COCO_train2014_000000575461.jpg) | 人工标注、PyTorch 与 Jittor 预测 |
+| --- | --- |
+| ![COCO 原始照片](https://s3.amazonaws.com/images.cocodataset.org/train2014/COCO_train2014_000000575461.jpg) | ![两条描述的真实轮廓与逐像素比较](results/best_pair.png) |
+
+## 原权重 CPU 小样本实验
 
 为了逐步核对梯度、参数更新与不同输入分辨率的影响，另保留最初的小规模实验。该实验和完整验证都从作者已在 RefCOCO 上训练过的模型开始。下图来自小实验。
 
@@ -70,7 +163,7 @@
 
 保留训练好的其余权重，推理时单独或同时关闭两类适配器。224 输入下，Jittor 的 mIoU 从 72.42% 降至[只关文字侧的 62.52%](results/224_no_ta.csv)、[只关视觉侧的 70.62%](results/224_no_da.csv)和[两侧都关的 58.25%](results/224_neither.csv)。双命中从 12/16 降到 6/16。该[对照实验](probe.py)测量现有权重对两条路径的依赖，没有重新训练消融模型。
 
-## 如何复跑
+## 如何核验与复跑 CPU 小样本实验
 
 跑完整验证或整轮继续训练，请用 [GPU 复跑指南](docs/scale.md)中的下载、训练、测试与计分脚本。下文演示 CPU 小样本流程。
 
@@ -84,6 +177,7 @@ cd DETRIS-Jittor
 python -m pip install numpy
 python verify_scale.py
 python verify.py
+python reset_report.py
 ```
 
 要从两端保存的原始 logits 重新生成二值掩码并独立核对交并集，请在下述参考环境中运行 `python verify.py --rescore`。首次只下载验证标注，无需模型权重和照片。
@@ -134,7 +228,7 @@ python verify.py --fresh --rescore
 
 ### 4. 使用自己的图像和描述
 
-数据准备和权重转换完成后，直接在 Jittor 环境运行。省略 `--image` 和 `--text` 可复现 “zebra on left” 与 “right zebra” 这组例子。输出在 `../work/demo/`，每个描述对应一张原图大小的掩码和一个原始分数数组。
+数据准备和权重转换完成后，直接在 Jittor 环境运行。省略 `--image` 和 `--text` 可复现 “zebra on left” 与 “right zebra” 这组例子。输出在 `../work/demo/`，每句话会保存掩码、原始分数和绿色选区的半透明叠加图。给两句话时，另存上下文相同的左右对照图 `pair.png`。
 
 ```bash
 "$JT" predict.py
