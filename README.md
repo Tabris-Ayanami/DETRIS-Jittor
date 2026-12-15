@@ -110,13 +110,21 @@ python scale_figures.py --folder ../work/scale/full/evidence
 
 这些 CPU 数据来自单次顺序运行，系统仍可能有后台负载。无法用它们解释 GPU 显存差异。
 
-## 查看一张原图与两套预测
+## 同一张照片，换一句话试试
 
-以下原图由 COCO 数据源提供，仓库只保存评测图。示例按原来 16 组验证图中两句较低 IoU 最高的规则选出。左侧人物与女士两句分别得到 0.962 和 0.958。也可查看[选错人的反例](results/hard_pair.png)。
+**离线演示**　左图输入 “zebra on left”，右图输入 “right zebra”。绿色表示 Jittor 在同一张照片上选中的像素。两次推理都用作者的 RefCOCO 权重，输入边长 448。关注两匹斑马的头部和脖子相接的地方。
 
-| [COCO 图 575461](https://s3.amazonaws.com/images.cocodataset.org/train2014/COCO_train2014_000000575461.jpg) | 人工标注、PyTorch 与 Jittor 预测 |
-| --- | --- |
-| ![COCO 原始照片](https://s3.amazonaws.com/images.cocodataset.org/train2014/COCO_train2014_000000575461.jpg) | ![两条描述的真实轮廓与逐像素比较](results/best_pair.png) |
+![两次真实预测，左图选中左边的斑马，右图选中右边的斑马](results/zebras/pair.png)
+
+[照片](results/zebras/zebras.jpg)和预测图随仓库提供。照片来自 safaritravelplus 的 [Zebras In The Wild](https://commons.wikimedia.org/wiki/File:Zebras_In_The_Wild.jpg)（[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)，960 × 540）。这张照片没有配套的人工标注，只演示描述怎样改变选区，不参与 RefCOCO 计分。准备好权重和 Jittor 环境后，运行下面的命令可以重建[左侧掩码](results/zebras/mask_01.png)、[右侧掩码](results/zebras/mask_02.png)和对照图。
+
+```bash
+"$JT" predict.py --image results/zebras/zebras.jpg --text "zebra on left" "right zebra" --size 448 --out ../work/zebra-demo
+```
+
+**有标注的双框架比较**　下面是 [COCO 图 575461（在线查看原图）](https://s3.amazonaws.com/images.cocodataset.org/train2014/COCO_train2014_000000575461.jpg) 的人工标注与两套预测。对最初的 16 张配对验证图，先取每张图两句中较低的 IoU，再选这个值最高的一张。两句的 IoU 分别为 0.962 和 0.958。另见[选错人的反例](results/hard_pair.png)。
+
+![两条描述对应的人工标注、PyTorch 和 Jittor 预测与像素差异](results/best_pair.png)
 
 ## 原权重 CPU 小样本实验
 
@@ -228,7 +236,7 @@ python verify.py --fresh --rescore
 
 ### 4. 使用自己的图像和描述
 
-数据准备和权重转换完成后，直接在 Jittor 环境运行。省略 `--image` 和 `--text` 可复现 “zebra on left” 与 “right zebra” 这组例子。输出在 `../work/demo/`，每句话会保存掩码、原始分数和绿色选区的半透明叠加图。给两句话时，另存上下文相同的左右对照图 `pair.png`。
+数据准备和权重转换完成后，直接在 Jittor 环境运行。省略 `--image` 和 `--text` 时默认使用 RefCOCO 验证图 576581，和上方离线示例用的是两张不同的斑马照片。输出在 `../work/demo/`，每句话会保存掩码、原始分数和绿色选区的半透明叠加图。给两句话时，另存上下文相同的左右对照图 `pair.png`。
 
 ```bash
 "$JT" predict.py
@@ -239,4 +247,4 @@ python verify.py --fresh --rescore
 
 Jiaqi Huang, Zunnan Xu, Ting Liu, Yong Liu, Haonan Han, Kehong Yuan, Xiu Li. [Densely Connected Parameter-Efficient Tuning for Referring Image Segmentation](https://ojs.aaai.org/index.php/AAAI/article/view/32380). AAAI 2025, 39(4), 3653–3661.
 
-本项目为独立的 Jittor 复现，代码按 [MIT 许可证](LICENSE)发布，保留[作者代码](https://github.com/jiaqihuang01/DETRIS/tree/c94b1e1e5253f51eb3a924fe944a455ffe1d75d6)的版权声明。上游模型、RefCOCO 标注和 [COCO 原始照片](https://cocodataset.org/#termsofuse)沿用各自的使用条件。仓库不附带模型权重、完整数据集或原始照片。
+本项目为独立的 Jittor 复现，代码按 [MIT 许可证](LICENSE)发布，保留[作者代码](https://github.com/jiaqihuang01/DETRIS/tree/c94b1e1e5253f51eb3a924fe944a455ffe1d75d6)的版权声明。上游模型、RefCOCO 标注和 [COCO 原始照片](https://cocodataset.org/#termsofuse)沿用各自的使用条件。仓库未附带模型权重、完整数据集或 COCO 原始照片。离线演示单独使用上文注明来源的 CC0 照片。
