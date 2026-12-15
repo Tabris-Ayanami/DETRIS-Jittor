@@ -6,6 +6,10 @@
 
 [完整实验记录](results/scale/REPORT.md) · [论文与代码对应](docs/method.md) · [Colab 笔记本](https://colab.research.google.com/github/Tabris-Ayanami/DETRIS-Jittor/blob/main/colab_refcoco.ipynb) · [运行说明](docs/scale.md) · [只核对数据](verify_scale.py)
 
+![左图输入 “zebra on left”，绿色覆盖左边的斑马。右图输入 “right zebra”，绿色移到右边的斑马。](results/zebras/pair.png)
+
+**同一张照片，换一句描述。** 左图输入 “zebra on left”，右图输入 “right zebra”。绿色是 Jittor 选中的区域。这张 [CC0 照片](results/zebras/zebras.jpg)只用于[演示推理](#复现斑马演示)，不参与 RefCOCO 计分。
+
 ## 一轮训练，前后用同一套验证题
 
 - **训练**覆盖 RefCOCO 全部 16,994 张训练图、42,404 个标注目标。每个目标固定选一句，共 42,404 个样本。两端按[同一顺序](results/scale/jittor_train_ids.csv)读取，每批 4 个样本，共 10,601 步。
@@ -54,6 +58,17 @@
 
 [显存记录](results/scale/gpu.csv)约每 5 秒采样，可能漏掉短时峰值。监测到的 3,720 MiB 差额可能包含中间张量、已预留空间及其他运行时开销。现有数据无法拆分其来源。两个进程曾共用一张卡，重载验证的批量也不同，PyTorch 每批 12 个样本、Jittor 每批 8 个，分别用时 [660.31 秒](results/scale/torch_tuned_profile.json)和 [1,285.57 秒](results/scale/jittor_tuned_profile.json)。这些计时用于估算运行成本，无法据此给两个框架排速度名次。
 
+### 本机 CPU 顺序计时
+
+在同一台电脑的 WSL2 Ubuntu 22.04 环境中，两套实现先后使用相同的 8 个逻辑处理器。输入为 224 × 224，每批 1 个样本。数据预先读入内存，推理和训练都跳过前 3 批，统计第 4–53 批。
+
+| 框架 | 单批推理中位数 | 单步训练中位数 | 50 步训练合计 |
+| --- | ---: | ---: | ---: |
+| [PyTorch 2.8.0+cpu](results/reset/torch_profile.json) | [0.346 秒](results/reset/torch_before.csv) | [0.873 秒](results/reset/torch_train.csv) | 44.35 秒 |
+| [Jittor 1.3.11.0](results/reset/jittor_profile.json) | [0.688 秒](results/reset/jittor_before.csv) | [3.388 秒](results/reset/jittor_train.csv) | 170.58 秒 |
+
+这组[计时](results/reset/summary.json)取自重置全部任务模块的小样本实验。推理计至取回预测数组，训练包含反向传播、参数更新和同步。两端各测一次，未控制系统后台负载。结果只适用于这台 CPU 和上述设置，不能用来推断 L4 上的速度差异。
+
 ## 怎样复跑
 
 如只需核对公开记录，安装 NumPy 后在仓库根目录运行 `python verify_scale.py`，可复核训练顺序、逐批日志、保存与重载指纹、自举区间和配对计数，不需要 GPU。
@@ -85,22 +100,20 @@ python scale_figures.py --folder ../work/scale/full/evidence
 
 上面按顺序执行以减少资源竞争。外部显存采样另行记录，运行命令本身不生成 `gpu.csv`。
 
-<details>
-<summary>附加材料 · 用一张 CC0 照片离线演示</summary>
+## 复现斑马演示
 
-左图输入 “zebra on left”，右图输入 “right zebra”。绿色表示 Jittor 在同一张照片上选中的像素。两次推理都用作者的 RefCOCO 权重，输入边长 448。这是另选的演示照片，和上文计分的照片不同。
-
-![两次真实预测，左图选中左边的斑马，右图选中右边的斑马](results/zebras/pair.png)
-
-[照片](results/zebras/zebras.jpg)和预测图随仓库提供。照片来自 safaritravelplus 的 [Zebras In The Wild](https://commons.wikimedia.org/wiki/File:Zebras_In_The_Wild.jpg)（[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)，960 × 540）。这张照片没有配套的人工标注，只演示描述怎样改变选区，不参与 RefCOCO 计分。准备好权重和 Jittor 环境后，运行下面的命令可以重建[左侧掩码](results/zebras/mask_01.png)、[右侧掩码](results/zebras/mask_02.png)和对照图。
+[照片](results/zebras/zebras.jpg)和预测图随仓库提供。照片来自 safaritravelplus 的 [Zebras In The Wild](https://commons.wikimedia.org/wiki/File:Zebras_In_The_Wild.jpg)（[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)，960 × 540）。两次推理都使用作者发布的 RefCOCO 权重。准备好权重和 Jittor 环境后，运行下面的命令可以重建[左侧掩码](results/zebras/mask_01.png)、[右侧掩码](results/zebras/mask_02.png)和对照图。
 
 ```bash
 "$JT" predict.py --image results/zebras/zebras.jpg --text "zebra on left" "right zebra" --size 448 --out ../work/zebra-demo
 ```
 
-</details>
+## 小样本训练记录
 
-早期的[本机调试](results/REPORT.md)和[重置实验](docs/reset.md)保留在历史记录中，均未计入上表。重置全部任务模块的短程实验未学出有效分割。
+[早期本机调试](results/REPORT.md)和[两组重置实验](docs/reset.md)单独留档。重置实验的训练集和验证集各有 16 张不同的图、32 句描述，结果不计入完整验证成绩。
+
+- **只重置最后的文字投影层**，其余参数固定为作者训练好的值。两端的平均训练损失 BCE 都从第 1 轮的 0.2991 降到第 4 轮的 0.0884，验证 mIoU 从训练前的 14.55% 升至 61.31%。这说明该层能利用已有特征重新学会选择目标。[逐轮记录](results/reset/projector/summary.json)
+- **重置全部任务模块**，保留预训练主干。4 轮后，Jittor 在 32 句验证描述中给出了 32 份空预测，PyTorch 给出了 31 份。这个设置未学出有效分割。[逐句记录](results/reset/overlap.csv)
 
 ## 引用与许可
 
